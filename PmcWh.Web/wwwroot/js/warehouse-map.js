@@ -872,17 +872,44 @@
     animCamPos = animTarget.clone().addScaledVector(_fr, 150).addScaledVector(_sd, 52).addScaledVector(UP, 96);
   }
   function resize() { var w = wrap.clientWidth, h = wrap.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-  window.addEventListener('resize', resize);
+  var fitCorners = null, userMoved = false, baseRadius = 1550;
+  function fitView() {
+    if (!fitCorners) {
+      scene.updateMatrixWorld(true);
+      if (!interactive.length) { updateCamera(); return; }
+      var box = new THREE.Box3();
+      fitCorners = interactive.map(function (p) { var v = p.getWorldPosition(new THREE.Vector3()); box.expandByPoint(v); return v; });
+      box.getCenter(target);
+    }
+    var _pv = new THREE.Vector3(), _ax = new THREE.Vector3(), _ay = new THREE.Vector3();
+    var X = 0.88, YT = 0.62, YB = -0.68, yMid = (YT + YB) / 2;
+    function fits(c) { _pv.copy(c).project(camera); return _pv.z < 1 && Math.abs(_pv.x) <= X && _pv.y <= YT && _pv.y >= YB; }
+    for (var pass = 0; pass < 4; pass++) {
+      var lo = 150, hi = 2800;
+      for (var i = 0; i < 22; i++) {
+        radius = (lo + hi) / 2; updateCamera(); camera.updateMatrixWorld();
+        if (fitCorners.every(fits)) hi = radius; else lo = radius;
+      }
+      radius = hi; updateCamera(); camera.updateMatrixWorld();
+      var minX = 9, maxX = -9, minY = 9, maxY = -9;
+      fitCorners.forEach(function (c) { _pv.copy(c).project(camera); minX = Math.min(minX, _pv.x); maxX = Math.max(maxX, _pv.x); minY = Math.min(minY, _pv.y); maxY = Math.max(maxY, _pv.y); });
+      var halfH = radius * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), halfW = halfH * camera.aspect;
+      _ax.setFromMatrixColumn(camera.matrixWorld, 0); _ay.setFromMatrixColumn(camera.matrixWorld, 1);
+      target.addScaledVector(_ax, (minX + maxX) / 2 * halfW).addScaledVector(_ay, ((minY + maxY) / 2 - yMid) * halfH);
+    }
+    baseRadius = radius; updateCamera();
+  }
+  window.addEventListener('resize', function () { resize(); if (!userMoved && !animCamPos) fitView(); });
 
   var dragging = false, lastX = 0, lastY = 0, moved = 0;
-  canvas.addEventListener('pointerdown', function (e) { dragging = true; lastX = e.clientX; lastY = e.clientY; moved = 0; if (animCamPos) { animCamPos = null; syncOrbit(); } canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
+  canvas.addEventListener('pointerdown', function (e) { userMoved = true; dragging = true; lastX = e.clientX; lastY = e.clientY; moved = 0; if (animCamPos) { animCamPos = null; syncOrbit(); } canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
   canvas.addEventListener('pointermove', function (e) {
     if (!dragging) { hover(e); return; }
     var dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
     theta -= dx * 0.006; phi = Math.max(0.28, Math.min(1.5, phi - dy * 0.005)); updateCamera();
   });
   ['pointerup', 'pointercancel'].forEach(function (ev) { canvas.addEventListener(ev, function (e) { dragging = false; canvas.style.cursor = 'grab'; if (ev === 'pointerup' && moved < 5) handleClick(e); }); });
-  canvas.addEventListener('wheel', function (e) { e.preventDefault(); if (animCamPos) { animCamPos = null; syncOrbit(); } radius = Math.max(120, Math.min(2800, radius + e.deltaY * 0.7)); updateCamera(); }, { passive: false });
+  canvas.addEventListener('wheel', function (e) { e.preventDefault(); userMoved = true; if (animCamPos) { animCamPos = null; syncOrbit(); } radius = Math.max(120, Math.min(2800, radius + e.deltaY * 0.7)); updateCamera(); }, { passive: false });
 
   var raycaster = new THREE.Raycaster(), mouse = new THREE.Vector2(), tooltip = document.getElementById('wh3d-tooltip');
   function pickAt(cx, cy) { var r = canvas.getBoundingClientRect(); mouse.x = ((cx - r.left) / r.width) * 2 - 1; mouse.y = -((cy - r.top) / r.height) * 2 + 1; raycaster.setFromCamera(mouse, camera); var h = raycaster.intersectObjects(interactive, false); return h.length ? h[0].object : null; }
@@ -973,7 +1000,9 @@
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
         if (!res.ok) { setMsg(res.d && res.d.message ? res.d.message : I18N.t('notFound'), true); hlBox.visible = false; return; }
-        var f = res.d, pad = padByRackLevel[f.rackNo] && padByRackLevel[f.rackNo][f.levelNo];
+        var f = res.d;
+        if (f.areaName) { setMsg(I18N.t('foundInArea') + f.areaName); hlBox.visible = false; return; }
+        var pad = padByRackLevel[f.rackNo] && padByRackLevel[f.rackNo][f.levelNo];
         if (!pad) { setMsg(I18N.t('cannotLocate'), true); return; }
         setMsg(I18N.t('foundAt') + f.rackNo + I18N.t('levelWord') + f.levelNo);
         openTierByPad(pad, q, Math.max(1, Math.ceil((f.ordinal || 1) / 8)));
@@ -1005,7 +1034,7 @@
   }
 
   function resetView() {
-    animCamPos = null; hlBox.visible = false; target.set(0, 70, 0); radius = 1550; theta = -0.7; phi = 1.0; updateCamera();
+    animCamPos = null; hlBox.visible = false; theta = -0.7; phi = 1.0; userMoved = false; fitCorners = null; fitView();
     drawer.classList.remove('open'); tooltip.classList.remove('show');
     if (searchBox) searchBox.classList.remove('wh3d-hide');
   }
@@ -1070,7 +1099,7 @@
     } catch (e) { console.warn('SignalR init fail', e); }
   }
 
-  resize(); updateCamera();
+  resize(); fitView();
   var wClock = new THREE.Clock();
   (function loop() {
     requestAnimationFrame(loop);
@@ -1083,7 +1112,7 @@
       // nhìn điện ảnh/xịn hơn hẳn kiểu xoay máy quay giám sát cũ.
       theta += 0.0025;
       phi = 1.0 + Math.sin(theta * 1.3) * 0.11;
-      radius = 1550 + Math.sin(theta * 0.8) * 160;
+      radius = baseRadius * (1 + Math.sin(theta * 0.8) * 0.1);
       updateCamera();
     }
     var wt = wClock.getElapsedTime();

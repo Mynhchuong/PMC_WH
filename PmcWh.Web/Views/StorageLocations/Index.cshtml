@@ -71,6 +71,9 @@
         <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
             <h5 class="card-title mb-0" data-i18n="locationListTitle">Danh sách kệ</h5>
             <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm pmc-btn-dark d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#addAreaModal">
+                    <span class="material-icons" style="font-size:15px;">place</span> <span data-i18n="btnAddArea">Thêm khu vực</span>
+                </button>
                 <a asp-controller="StorageLocations" asp-action="ExportExcel" class="btn btn-sm btn-info text-white d-inline-flex align-items-center gap-1">
                     <span class="material-icons" style="font-size:15px;">file_download</span> <span data-i18n="btnExportExcel">Xuất Excel</span>
                 </a>
@@ -121,7 +124,13 @@
                     @foreach (var l in Model.Items)
                     {
                         <tr>
-                            <td class="fw-semibold" style="font-family:monospace;">@l.Code</td>
+                            <td class="fw-semibold" style="font-family:monospace;">
+                                @l.Code
+                                @if (l.IsArea)
+                                {
+                                    <span class="badge pmc-badge-soft-blue ms-1" style="font-family:inherit;" data-i18n="areaBadge">Khu vực</span>
+                                }
+                            </td>
                             <td>@(string.IsNullOrWhiteSpace(l.ManagerName) ? "—" : l.ManagerName)</td>
                             <td>@(string.IsNullOrWhiteSpace(l.PurposeVi) ? "—" : l.PurposeVi)</td>
                             <td>@(string.IsNullOrWhiteSpace(l.PurposeEn) ? "—" : l.PurposeEn)</td>
@@ -206,6 +215,48 @@
          style="display:none"></div>
 }
 
+<div class="modal fade" id="addAreaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title" data-i18n="addAreaModalTitle">Thêm khu vực</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-controller="StorageLocations" asp-action="CreateArea" method="post">
+                <input type="hidden" name="showInactive" value="@(Model.ShowInactive.ToString())" />
+                <input type="hidden" name="q" value="@Model.SearchQuery" />
+                <div class="modal-body">
+                    <p class="text-muted small" data-i18n="addAreaHint">Dùng cho chỗ để liệu không phải trên kệ (VD: Trước cửa, dưới pallet). Khu vực hiện trong ô chọn lúc lên kệ / đổi kệ, không hiện trên bản đồ 3D.</p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary mb-1" data-i18n="colAreaName">Tên khu vực</label>
+                        <input class="form-control" name="areaName" maxlength="60" required placeholder="Trước cửa" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary mb-1" data-i18n="colManager">Người quản lý</label>
+                        <input class="form-control" name="managerName" maxlength="120" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary mb-1" data-i18n="colPurposeVi">Công dụng (VI)</label>
+                        <input class="form-control" name="purposeVi" maxlength="400" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary mb-1" data-i18n="colPurposeEn">Purpose (EN)</label>
+                        <input class="form-control" name="purposeEn" maxlength="400" />
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label small fw-semibold text-secondary mb-1" data-i18n="colNote">Ghi chú</label>
+                        <input class="form-control" name="note" maxlength="400" />
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="btnCancel">Hủy</button>
+                    <button type="submit" class="btn pmc-btn-dark" data-i18n="btnAdd">Thêm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="editLocationModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 rounded-4 shadow">
@@ -219,9 +270,13 @@
                 <input type="hidden" name="showInactive" value="@(Model.ShowInactive.ToString())" />
                 <input type="hidden" name="q" value="@Model.SearchQuery" />
                 <div class="modal-body">
-                    <div class="mb-3">
+                    <div class="mb-3" id="editLoc_CodeGroup">
                         <label class="form-label small fw-semibold text-secondary mb-1" data-i18n="colCode">Mã kệ</label>
                         <input class="form-control" style="font-family:monospace;" id="editLoc_CodeDisplay" disabled />
+                    </div>
+                    <div class="mb-3 d-none" id="editLoc_AreaGroup">
+                        <label class="form-label small fw-semibold text-secondary mb-1" data-i18n="colAreaName">Tên khu vực</label>
+                        <input class="form-control" name="areaName" id="editLoc_AreaName" maxlength="60" disabled />
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold text-secondary mb-1" data-i18n="colManager">Người quản lý</label>
@@ -319,6 +374,13 @@
                             document.getElementById('editLoc_LocationId').value = loc.locationId;
                             document.getElementById('editLoc_Code').value = loc.code;
                             document.getElementById('editLoc_CodeDisplay').value = loc.code;
+                            var isArea = !!loc.areaName;
+                            var areaInput = document.getElementById('editLoc_AreaName');
+                            document.getElementById('editLoc_CodeGroup').classList.toggle('d-none', isArea);
+                            document.getElementById('editLoc_AreaGroup').classList.toggle('d-none', !isArea);
+                            areaInput.disabled = !isArea;
+                            areaInput.required = isArea;
+                            areaInput.value = loc.areaName || '';
                             document.getElementById('editLoc_ManagerName').value = loc.managerName || '';
                             document.getElementById('editLoc_PurposeVi').value = loc.purposeVi || '';
                             document.getElementById('editLoc_PurposeEn').value = loc.purposeEn || '';

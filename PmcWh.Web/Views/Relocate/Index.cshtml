@@ -1,0 +1,360 @@
+@using System.Text.Json
+@model PmcWh.Web.Models.RelocateViewModel
+@{
+    ViewData["Title"] = "Đổi kệ";
+    ViewData["TitleKey"] = "menuRelocate";
+    var locationsJson = JsonSerializer.Serialize(Model.Locations, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+}
+
+<div class="card border-0 shadow-sm rounded-4 mb-2">
+    <div class="card-body py-2">
+        <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="d-inline-flex align-items-center justify-content-center rounded-3"
+                  style="width:34px;height:34px;background:linear-gradient(135deg, #0dcaf0 0%, #087990 100%); flex-shrink:0;">
+                <span class="material-icons text-white" style="font-size:18px;">swap_horiz</span>
+            </span>
+            <div>
+                <h6 class="card-title mb-0" data-i18n="menuRelocate">Đổi kệ</h6>
+                <p class="text-muted mb-0" style="font-size:0.7rem;" data-i18n="relocateSubtitle">Chuyển liệu đang trong kho sang kệ hoặc khu vực khác</p>
+            </div>
+        </div>
+
+        <label class="form-label small fw-semibold text-secondary mb-1" data-i18n="scanBarcodeLabel">Quét barcode</label>
+        <div class="input-group input-group-sm mb-2" style="max-width: 420px;">
+            <span class="input-group-text bg-white"><span class="material-icons" style="font-size:16px;">qr_code_scanner</span></span>
+            <input type="text" id="scanInput" class="form-control" placeholder="Quét hoặc gõ barcode rồi Enter..." data-i18n-placeholder="scanBarcodePlaceholder" autofocus autocomplete="off" />
+        </div>
+
+        <form asp-controller="Relocate" asp-action="Index" method="get" class="d-flex flex-wrap align-items-end gap-2">
+            @await Html.PartialAsync("_SearchConditions", (PmcWh.Web.Models.SearchFilterFields)Model)
+            <div class="d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-outline-dark d-inline-flex align-items-center gap-1">
+                    <span class="material-icons" style="font-size:15px;">filter_alt</span> <span data-i18n="btnFilter">Lọc</span>
+                </button>
+                @if (Model.HasAnySearch)
+                {
+                    <a asp-controller="Relocate" asp-action="Index" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
+                        <span class="material-icons" style="font-size:15px;">filter_alt_off</span> <span data-i18n="btnClearFilter">Bỏ lọc</span>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h5 class="card-title mb-0 me-1" data-i18n="relocateListTitle">Liệu đang trong kho</h5>
+                <span class="d-inline-flex align-items-center gap-1 rounded-pill px-3 py-1 small fw-semibold"
+                      style="background-color:rgba(33,37,41,0.06);color:#212529;">
+                    <span class="material-icons" style="font-size:16px;">inventory_2</span>
+                    <span data-i18n="totalLabel">Tổng</span> @Model.Pagination.TotalCount
+                </span>
+            </div>
+
+            <button type="button" id="btnBulkRelocate" class="btn btn-sm pmc-btn-dark d-inline-flex align-items-center gap-1" disabled>
+                <span class="material-icons" style="font-size:16px;">swap_horiz</span>
+                <span data-i18n="btnBulkRelocate">Đổi kệ đã chọn</span>
+                <span id="relocateBulkSelectedCount" class="badge bg-light text-dark ms-1" style="display:none;"></span>
+            </button>
+        </div>
+
+        <div class="table-responsive pmc-table-scroll">
+            <table id="materialsTable" class="table align-middle table-sm pmc-table-compact" style="table-layout: fixed;">
+                <colgroup>
+                    <col data-col-key="select" style="width: 36px">
+                    @{ await Html.RenderPartialAsync("_MaterialColGroup"); }
+                    <col style="width: 100px">
+                    <col style="width: 120px">
+                    <col style="width: 120px">
+                </colgroup>
+                <thead>
+                    <tr class="text-uppercase text-muted small" style="white-space: normal;">
+                        <th>
+                            <input type="checkbox" class="form-check-input" id="chkSelectAllRelocate" title="Chọn tất cả" data-i18n-title="selectAllLabel" />
+                        </th>
+                        @{ await Html.RenderPartialAsync("_MaterialColHeaders"); }
+                        <th class="text-end" data-i18n="colBalance">Tồn</th>
+                        <th data-i18n="colCurrentShelf">Kệ hiện tại</th>
+                        <th class="text-end" data-i18n="colAction">Hành động</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in Model.Items)
+                    {
+                        <tr class="js-relocate-row js-detail-row" data-material-id="@m.MaterialId" data-barcode="@m.Barcode" title="Double-click để xem chi tiết">
+                            <td onclick="event.stopPropagation();">
+                                <input type="checkbox" class="form-check-input js-relocate-check" value="@m.MaterialId" />
+                            </td>
+                            @{ await Html.RenderPartialAsync("_MaterialColCells", m); }
+                            <td class="text-end">@m.Balance @m.Unit</td>
+                            <td>@(m.LocationCode ?? "—")</td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm pmc-btn-dark js-open-relocate"
+                                        data-material-id="@m.MaterialId" data-barcode="@m.Barcode" data-location-code="@m.LocationCode">
+                                    <span data-i18n="btnRelocate">Đổi kệ</span>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Items.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="23" class="text-center text-muted py-4" data-i18n="emptyRelocate">Không có liệu nào trong kho.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-3">
+            @await Html.PartialAsync("_Pagination", Model.Pagination)
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="relocateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title"><span data-i18n="btnRelocate">Đổi kệ</span> — <span id="relocateBarcodeLabel"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-controller="Relocate" asp-action="Move" method="post" id="relocateForm">
+                <input type="hidden" name="materialId" id="relocateMaterialId" />
+                <input type="hidden" name="barcode" id="relocateBarcode" />
+                <input type="hidden" name="returnUrl" class="js-return-url" />
+                <div class="modal-body">
+                    <p class="text-muted small mb-3"><span data-i18n="colCurrentShelf">Kệ hiện tại</span>: <span id="relocateCurrentCode" class="fw-semibold"></span></p>
+
+                    <label class="form-label small fw-semibold text-secondary" data-i18n="rackLabel">Kệ</label>
+                    <select id="relocateRackSelect" class="form-select mb-3"></select>
+
+                    <label class="form-label small fw-semibold text-secondary" data-i18n="levelLabel">Tầng</label>
+                    <select name="locationId" id="relocateLevelSelect" class="form-select" required></select>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal" data-i18n="btnCancel">Hủy</button>
+                    <button type="submit" class="btn pmc-btn-dark d-inline-flex align-items-center gap-1">
+                        <span class="material-icons" style="font-size:18px;">check</span> <span data-i18n="btnConfirm">Xác nhận</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="bulkRelocateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title" data-i18n="bulkRelocateModalTitle">Đổi kệ hàng loạt</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-controller="Relocate" asp-action="BulkMove" method="post" id="bulkRelocateForm">
+                <input type="hidden" name="returnUrl" class="js-return-url" />
+                <div class="modal-body">
+                    <p class="text-muted small mb-3" id="bulkRelocateCountLabel"></p>
+                    <label class="form-label small fw-semibold text-secondary" data-i18n="rackLabel">Kệ</label>
+                    <select id="bulkRelocateRackSelect" class="form-select mb-3"></select>
+
+                    <label class="form-label small fw-semibold text-secondary" data-i18n="levelLabel">Tầng</label>
+                    <select name="locationId" id="bulkRelocateLevelSelect" class="form-select" required></select>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal" data-i18n="btnCancel">Hủy</button>
+                    <button type="submit" class="btn pmc-btn-dark d-inline-flex align-items-center gap-1">
+                        <span class="material-icons" style="font-size:18px;">check</span> <span data-i18n="btnConfirm">Xác nhận</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="pmc-flash"
+     data-success="@(ViewData["FlashSuccess"] as string)"
+     data-error="@(ViewData["FlashError"] as string)"
+     style="display:none"></div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var flash = document.getElementById('pmc-flash');
+            if (flash.dataset.success) PmcUI.success(PmcWhI18n.renderFlash(flash.dataset.success));
+            if (flash.dataset.error) PmcUI.error(PmcWhI18n.renderFlash(flash.dataset.error));
+
+            document.querySelectorAll('#materialsTable [data-bs-toggle="tooltip"]').forEach(function (el) {
+                if (el.getAttribute('title')) {
+                    new bootstrap.Tooltip(el);
+                }
+            });
+
+            var currentUrl = window.location.pathname + window.location.search;
+            document.querySelectorAll('.js-return-url').forEach(function (el) { el.value = currentUrl; });
+
+            var locations = @Html.Raw(locationsJson);
+            var picker = PmcLocationPicker.bind(document.getElementById('relocateRackSelect'), document.getElementById('relocateLevelSelect'), locations);
+            PmcLocationPicker.bind(document.getElementById('bulkRelocateRackSelect'), document.getElementById('bulkRelocateLevelSelect'), locations);
+
+            var relocateModal = new bootstrap.Modal(document.getElementById('relocateModal'));
+
+            function openRelocateFor(materialId, barcode, locationCode) {
+                document.getElementById('relocateMaterialId').value = materialId;
+                document.getElementById('relocateBarcode').value = barcode;
+                document.getElementById('relocateBarcodeLabel').textContent = barcode;
+                document.getElementById('relocateCurrentCode').textContent = locationCode || '—';
+                var current = locations.filter(function (l) { return l.code === locationCode; })[0];
+                if (current) picker.selectLocation(current.locationId);
+                relocateModal.show();
+            }
+
+            document.querySelectorAll('.js-open-relocate').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    openRelocateFor(btn.dataset.materialId, btn.dataset.barcode, btn.dataset.locationCode);
+                });
+            });
+
+            ['relocateForm', 'bulkRelocateForm'].forEach(function (id) {
+                var form = document.getElementById(id);
+                form.addEventListener('submit', function () {
+                    form.querySelector('button[type="submit"]').disabled = true;
+                });
+            });
+
+            (function () {
+                var selectAll = document.getElementById('chkSelectAllRelocate');
+                var rowChecks = Array.prototype.slice.call(document.querySelectorAll('.js-relocate-check'));
+                var bulkBtn = document.getElementById('btnBulkRelocate');
+                var bulkCountBadge = document.getElementById('relocateBulkSelectedCount');
+                var bulkForm = document.getElementById('bulkRelocateForm');
+                var bulkModal = new bootstrap.Modal(document.getElementById('bulkRelocateModal'));
+                var bulkCountLabel = document.getElementById('bulkRelocateCountLabel');
+
+                function updateBulkUi() {
+                    var checked = rowChecks.filter(function (c) { return c.checked; });
+                    rowChecks.forEach(function (c) {
+                        var row = c.closest('tr');
+                        if (row) row.classList.toggle('pmc-row-selected', c.checked);
+                    });
+                    bulkBtn.disabled = checked.length === 0;
+                    if (checked.length > 0) {
+                        bulkCountBadge.textContent = PmcWhI18n.t('selectedCountLabel').replace('{0}', checked.length);
+                        bulkCountBadge.style.display = '';
+                    } else {
+                        bulkCountBadge.style.display = 'none';
+                    }
+                    selectAll.checked = rowChecks.length > 0 && checked.length === rowChecks.length;
+                    selectAll.indeterminate = checked.length > 0 && checked.length < rowChecks.length;
+                }
+
+                selectAll.addEventListener('change', function () {
+                    rowChecks.forEach(function (c) { c.checked = selectAll.checked; });
+                    updateBulkUi();
+                });
+                rowChecks.forEach(function (c) { c.addEventListener('change', updateBulkUi); });
+                updateBulkUi();
+
+                bulkBtn.addEventListener('click', function () {
+                    var checked = rowChecks.filter(function (c) { return c.checked; });
+                    if (checked.length === 0) return;
+                    bulkForm.querySelectorAll('input[name="materialIds"]').forEach(function (el) { el.remove(); });
+                    checked.forEach(function (c) {
+                        var input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'materialIds';
+                        input.value = c.value;
+                        bulkForm.appendChild(input);
+                    });
+                    bulkCountLabel.textContent = PmcWhI18n.t('selectedCountLabel').replace('{0}', checked.length);
+                    bulkModal.show();
+                });
+            })();
+
+            var scanInput = document.getElementById('scanInput');
+            scanInput.addEventListener('keydown', async function (e) {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                var code = scanInput.value.trim();
+                scanInput.value = '';
+                if (!code) return;
+
+                var row = document.querySelector('.js-relocate-row[data-barcode="' + CSS.escape(code) + '"]');
+                if (row) {
+                    var btn = row.querySelector('.js-open-relocate');
+                    openRelocateFor(btn.dataset.materialId, btn.dataset.barcode, btn.dataset.locationCode);
+                    return;
+                }
+
+                try {
+                    var res = await PmcUI.withLoading(() => fetch('Materials/ByBarcode/' + encodeURIComponent(code)));
+                    if (!res.ok) {
+                        PmcUI.error(PmcWhI18n.t('notFoundInList').replace('{code}', code));
+                        return;
+                    }
+                    var item = await res.json();
+                    if (item.status === 'InStock' || item.status === 'PartiallyIssued') {
+                        openRelocateFor(item.materialId, item.barcode, item.locationCode);
+                    } else {
+                        PmcUI.error(PmcWhI18n.t('relocateNotInStock').replace('{code}', code));
+                    }
+                } catch (err) {
+                    PmcUI.error(PmcWhI18n.t('networkError'));
+                }
+            });
+
+            (function () {
+                var STORAGE_KEY = 'pmc_materials_col_widths_v1';
+                var table = document.getElementById('materialsTable');
+                if (!table) return;
+
+                function colFor(key) {
+                    return table.querySelector('col[data-col-key="' + key + '"]');
+                }
+
+                var saved = {};
+                try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch (e) { saved = {}; }
+                Object.keys(saved).forEach(function (key) {
+                    var col = colFor(key);
+                    if (col && saved[key] > 0) col.style.width = saved[key] + 'px';
+                });
+
+                function saveWidths() {
+                    var widths = {};
+                    table.querySelectorAll('col[data-col-key]').forEach(function (col) {
+                        widths[col.dataset.colKey] = col.getBoundingClientRect().width;
+                    });
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(widths));
+                }
+
+                table.querySelectorAll('.col-resizer').forEach(function (resizer) {
+                    resizer.addEventListener('mousedown', function (e) {
+                        e.preventDefault();
+                        var col = colFor(resizer.dataset.colKey);
+                        if (!col) return;
+                        var startX = e.clientX;
+                        var startWidth = col.getBoundingClientRect().width;
+                        resizer.classList.add('is-resizing');
+                        document.body.classList.add('pmc-col-resizing');
+
+                        function onMove(ev) {
+                            var newWidth = Math.max(40, startWidth + (ev.clientX - startX));
+                            col.style.width = newWidth + 'px';
+                        }
+                        function onUp() {
+                            document.removeEventListener('mousemove', onMove);
+                            document.removeEventListener('mouseup', onUp);
+                            resizer.classList.remove('is-resizing');
+                            document.body.classList.remove('pmc-col-resizing');
+                            saveWidths();
+                        }
+                        document.addEventListener('mousemove', onMove);
+                        document.addEventListener('mouseup', onUp);
+                    });
+                });
+            })();
+        })();
+    </script>
+}

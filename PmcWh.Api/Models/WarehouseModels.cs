@@ -40,6 +40,7 @@ public class FindLocationDto
     public int RackNo { get; set; }
     public int LevelNo { get; set; }
     public string Code { get; set; } = string.Empty;
+    public string? AreaName { get; set; }
     public int Ordinal { get; set; }
 }
 

@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PmcWh.Web.Models;
@@ -15,10 +16,14 @@ public class AccountController : Controller
     private static readonly JsonSerializerOptions ApiJsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IAntiforgery _antiforgery;
+    private readonly ILogger<AccountController> _logger;
 
-    public AccountController(IHttpClientFactory httpClientFactory)
+    public AccountController(IHttpClientFactory httpClientFactory, IAntiforgery antiforgery, ILogger<AccountController> logger)
     {
         _httpClientFactory = httpClientFactory;
+        _antiforgery = antiforgery;
+        _logger = logger;
     }
 
     public IActionResult Login(string? returnUrl = null)
@@ -33,10 +38,21 @@ public class AccountController : Controller
     }
 
     [HttpPost]
-    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(LoginViewModel model, string? returnUrl = null)
     {
         ViewData["ReturnUrl"] = returnUrl;
+
+        try
+        {
+            await _antiforgery.ValidateRequestAsync(HttpContext);
+        }
+        catch (AntiforgeryValidationException ex)
+        {
+            _logger.LogWarning(ex, "Login antiforgery validation failed");
+            ModelState.Clear();
+            ModelState.AddModelError(string.Empty, "Phiên đăng nhập đã hết hạn, vui lòng nhập lại và bấm Đăng nhập.");
+            return View(new LoginViewModel { Username = model.Username });
+        }
 
         if (!ModelState.IsValid)
         {
@@ -44,9 +60,19 @@ public class AccountController : Controller
         }
 
         var client = _httpClientFactory.CreateClient("PmcApi");
-        var response = await client.PostAsJsonAsync("api/Users/authenticate", new { model.Username, model.Password });
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<LoginApiResult>(ApiJsonOptions);
+        LoginApiResult? result;
+        try
+        {
+            var response = await client.PostAsJsonAsync("api/Users/authenticate", new { model.Username, model.Password });
+            response.EnsureSuccessStatusCode();
+            result = await response.Content.ReadFromJsonAsync<LoginApiResult>(ApiJsonOptions);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            _logger.LogError(ex, "Login: không gọi được PmcApi authenticate");
+            ModelState.AddModelError(string.Empty, "Không kết nối được máy chủ, vui lòng thử lại sau ít phút.");
+            return View(model);
+        }
 
         if (result is not { Success: true })
         {

@@ -18,6 +18,7 @@ public static class SideMenuBuilder
                 {
                     new SideMenuItem { Title = "Cơ sở dữ liệu", TranslationKey = "menuMaterialsDb", Controller = "Materials", Action = "Index", Icon = "storage", ColorFrom = "#0d6efd", ColorTo = "#0a58ca" },
                     new SideMenuItem { Title = "Quét lên kệ", TranslationKey = "menuInbound", Controller = "Inbound", Action = "Index", Icon = "qr_code_scanner", ColorFrom = "#198754", ColorTo = "#146c43" },
+                    new SideMenuItem { Title = "Đổi kệ", TranslationKey = "menuRelocate", Controller = "Relocate", Action = "Index", Icon = "swap_horiz", ColorFrom = "#0dcaf0", ColorTo = "#087990" },
                     new SideMenuItem { Title = "Xuất hàng", TranslationKey = "menuIssue", Controller = "Issue", Action = "Index", Icon = "local_shipping", ColorFrom = "#fd7e14", ColorTo = "#c2570a" },
                     new SideMenuItem { Title = "Hủy liệu", TranslationKey = "menuDispose", Controller = "Dispose", Action = "Index", Icon = "delete_forever", ColorFrom = "#d63384", ColorTo = "#99245c", VisibleWhen = () => isAdmin },
                     new SideMenuItem { Title = "Hàng xuất quá 90 ngày", TranslationKey = "menuOverdue", Controller = "Overdue", Action = "Index", Icon = "warning_amber", ColorFrom = "#dc3545", ColorTo = "#842029", VisibleWhen = () => isAdmin },

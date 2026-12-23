@@ -82,6 +82,7 @@ public class StorageLocationsController : Controller
 
         var headers = new List<string> { "RACK NO", "LEVEL NO", "CODE", "MANAGER", "PURPOSE (VI)", "PURPOSE (EN)", "NOTE", "STATUS" };
         var rows = items
+            .Where(l => !l.IsArea)
             .OrderBy(l => l.RackNo).ThenBy(l => l.LevelNo)
             .Select(l => (IReadOnlyList<object?>)new List<object?>
             {
@@ -242,6 +243,31 @@ public class StorageLocationsController : Controller
         return RedirectToAction(nameof(Index), new { showInactive, q });
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateArea(string? areaName, string? managerName, string? purposeVi, string? purposeEn, string? note, bool showInactive = false, string? q = null)
+    {
+        if (string.IsNullOrWhiteSpace(areaName))
+        {
+            TempData["FlashError"] = FlashHelper.Msg("areaNameRequired");
+            return RedirectToAction(nameof(Index), new { showInactive, q });
+        }
+
+        var client = _httpClientFactory.CreateClient("PmcApi");
+        var response = await client.PostAsJsonAsync("api/StorageLocations/area", new { areaName, managerName, purposeVi, purposeEn, note });
+
+        if (response.IsSuccessStatusCode)
+        {
+            TempData["FlashSuccess"] = FlashHelper.Msg("addedAreaSuccess", areaName.Trim());
+        }
+        else
+        {
+            TempData["FlashError"] = await TryReadApiMessageAsync(response) ?? FlashHelper.Msg("addAreaFailFallback", areaName.Trim());
+        }
+
+        return RedirectToAction(nameof(Index), new { showInactive, q });
+    }
+
     /// <summary>Dữ liệu 1 ô kệ (JSON) để đổ vào modal Sửa — Views/StorageLocations/Index.cshtml gọi qua fetch.</summary>
     [HttpGet("StorageLocations/{id:int}/EditData")]
     public async Task<IActionResult> EditData(int id)
@@ -255,10 +281,10 @@ public class StorageLocationsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int locationId, string code, string? managerName, string? purposeVi, string? purposeEn, string? note, bool showInactive = false, string? q = null)
+    public async Task<IActionResult> Edit(int locationId, string code, string? areaName, string? managerName, string? purposeVi, string? purposeEn, string? note, bool showInactive = false, string? q = null)
     {
         var client = _httpClientFactory.CreateClient("PmcApi");
-        var response = await client.PutAsJsonAsync($"api/StorageLocations/{locationId}", new { managerName, purposeVi, purposeEn, note });
+        var response = await client.PutAsJsonAsync($"api/StorageLocations/{locationId}", new { areaName, managerName, purposeVi, purposeEn, note });
 
         if (response.IsSuccessStatusCode)
         {

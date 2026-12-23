@@ -20,12 +20,8 @@
             #wh3d-page { height: auto !important; }
             .wh3d-mainrow { flex-direction: column; }
             #wh3d-wrap { height: 60vh; min-height: 420px; }
-            .wh3d-side { flex: none; }
-        }
-        @@media (max-width: 680px) {
-            .wh3d-search { left: 14px; flex-wrap: wrap; max-width: calc(100% - 28px); justify-content: center; }
-            .wh3d-search input { width: 120px; }
-            .wh3d-search-sep { display: none; }
+            .wh3d-side { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+            .wh3d-feed { min-height: 220px; }
         }
         #wh3d-canvas { display: block; width: 100%; height: 100%; cursor: grab; }
         .wh3d-hud {
@@ -52,7 +48,9 @@
         }
         .wh3d-legend h6 { margin: 0 0 7px; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.09em; color: #8a93a6; }
         .wh3d-legend .row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #e9edf5; padding: 2px 0; }
-        .wh3d-legend .sw { width: 11px; height: 11px; border-radius: 3px; }
+        .wh3d-legend .sw { width: 11px; height: 11px; border-radius: 3px; flex-shrink: 0; }
+        .wh3d-legend .keys { display: flex; flex-wrap: wrap; gap: 14px; font-size: 11.5px; color: #e9edf5; }
+        .wh3d-legend .keys span { display: inline-flex; align-items: center; gap: 6px; }
         .wh3d-legend .acts { display: flex; gap: 6px; margin-top: 9px; padding-top: 9px; border-top: 1px solid #2a3040; }
         .wh3d-btn {
             font-size: 11.5px; font-weight: 600; color: #e9edf5; background: #1d2230; border: 1px solid #2a3040;
@@ -124,20 +122,21 @@
         .wh3d-bignum {
             position: relative; overflow: hidden;
             background: linear-gradient(160deg, #171b26 0%, #0e1118 100%);
-            border: 1px solid #2a3040; border-radius: 12px; padding: 12px 8px 10px; text-align: center;
+            border: 1px solid #2a3040; border-radius: 12px; padding: 8px 14px;
+            display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center;
         }
         .wh3d-bignum::before {
             content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
             background: linear-gradient(90deg, transparent, #4a5164, transparent);
         }
         .wh3d-bignum .icon {
-            width: 26px; height: 26px; margin: 0 auto 4px; border-radius: 8px;
+            grid-row: 1 / span 2; width: 34px; height: 34px; margin: 0; border-radius: 9px;
             display: flex; align-items: center; justify-content: center;
             background: rgba(148, 163, 184, 0.12); color: #8a93a6;
         }
-        .wh3d-bignum .icon .material-icons { font-size: 15px; }
-        .wh3d-bignum .n { font-size: 26px; font-weight: 800; line-height: 1.05; color: #e9edf5; font-variant-numeric: tabular-nums; }
-        .wh3d-bignum .l { font-size: 10px; color: #8a93a6; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 3px; }
+        .wh3d-bignum .icon .material-icons { font-size: 18px; }
+        .wh3d-bignum .n { font-size: 24px; font-weight: 800; line-height: 1.05; color: #e9edf5; font-variant-numeric: tabular-nums; }
+        .wh3d-bignum .l { font-size: 10px; color: #8a93a6; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .wh3d-bignum.occ::before { background: linear-gradient(90deg, transparent, #2fbf7a, transparent); }
         .wh3d-bignum.occ .icon { background: rgba(47,191,122,0.14); color: #2fbf7a; }
         .wh3d-bignum.occ .n { color: #2fbf7a; }
@@ -147,7 +146,13 @@
         .wh3d-bignum.inb::before { background: linear-gradient(90deg, transparent, #5b9bff, transparent); }
         .wh3d-bignum.inb .icon { background: rgba(91,155,255,0.14); color: #5b9bff; }
         .wh3d-bignum.inb .n { color: #5b9bff; }
-        @@media (max-width: 700px) { .wh3d-bignums { grid-template-columns: 1fr; } }
+        @@media (max-width: 700px) {
+            .wh3d-bignums { gap: 6px; }
+            .wh3d-bignum { grid-template-columns: 1fr; padding: 8px 6px; text-align: center; }
+            .wh3d-bignum .icon { display: none; }
+            .wh3d-bignum .n { font-size: 19px; }
+            .wh3d-bignum .l { font-size: 8.5px; white-space: normal; letter-spacing: 0.02em; }
+        }
         .wh3d-updated-row { flex: 0 0 auto; text-align: right; font-size: 10.5px; color: #6b7385; margin-top: -6px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
         .wh3d-updated-row .material-icons { font-size: 12px; }
 
@@ -176,6 +181,24 @@
         .wh3d-feed-item .fi-qty { font-size: 11.5px; color: #e9edf5; font-weight: 600; }
         .wh3d-feed-item .fi-time { font-size: 10px; color: #6b7385; }
         .wh3d-feed-empty { text-align: center; color: #6b7385; font-size: 12px; padding: 14px 0; }
+        @@media (max-width: 680px) {
+            #wh3d-wrap { height: 68vh; min-height: 400px; }
+            .wh3d-side { grid-template-columns: 1fr; }
+            .wh3d-hud { display: none; }
+            .wh3d-search { left: 8px; right: 8px; top: 8px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 8px; padding: 6px 8px; }
+            .wh3d-search input, .wh3d-search input#wh3d-goto-input { width: auto !important; min-width: 0; }
+            .wh3d-search-sep { display: none; }
+            .wh3d-search .msg { grid-column: 1 / -1; max-width: none; }
+            .wh3d-legend { left: 8px; right: 8px; bottom: 8px; min-width: 0; padding: 8px 10px; }
+            .wh3d-legend .keys { gap: 10px; }
+            .wh3d-legend .acts { flex-wrap: wrap; }
+            .wh3d-btn { padding: 5px 8px; font-size: 11px; }
+            .wh3d-banner { flex-wrap: nowrap; padding: 8px 12px; gap: 10px; }
+            .wh3d-banner h5 { font-size: 13.5px; }
+            .wh3d-banner .id .icon { width: 32px; height: 32px; }
+            .wh3d-clock .time { font-size: 15px; }
+            .wh3d-clock .date { display: none; }
+        }
     </style>
 }
 
@@ -224,7 +247,12 @@
             </div>
 
             <div class="wh3d-legend">
-                <div class="acts" style="margin-top:0;padding-top:0;border-top:none;">
+                <div class="keys">
+                    <span><i class="sw" style="background:#2fbf7a;"></i><span data-i18n="legendHasStock">Có hàng</span></span>
+                    <span><i class="sw" style="background:#c7ccd2;"></i><span data-i18n="legendEmpty">Trống</span></span>
+                    <span><i class="sw" style="background:#ffc400;"></i><span data-i18n="legendSelected">Đang chọn</span></span>
+                </div>
+                <div class="acts">
                     <button class="wh3d-btn" id="wh3d-btnReset">↺ Reset góc nhìn</button>
                     <button class="wh3d-btn" id="wh3d-btnSpin">▶ Tự xoay</button>
                     <button class="wh3d-btn d-inline-flex align-items-center gap-1" id="wh3d-btnFullscreen">

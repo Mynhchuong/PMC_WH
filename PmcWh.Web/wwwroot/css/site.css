@@ -265,7 +265,9 @@ body {
 .js-issue-check,
 #chkSelectAllIssue,
 .js-dispose-check,
-#chkSelectAllDispose {
+#chkSelectAllDispose,
+.js-relocate-check,
+#chkSelectAllRelocate {
   border: 1px solid #adb5bd;
 }
 

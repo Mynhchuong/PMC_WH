@@ -9,6 +9,8 @@ namespace PmcWh.Api.Controllers;
 [Route("api/[controller]")]
 public class StorageLocationsController : ControllerBase
 {
+    private const int AreaRackNoBase = 1000;
+
     private readonly OracleDataService _db;
 
     public StorageLocationsController(OracleDataService db)
@@ -25,7 +27,7 @@ public class StorageLocationsController : ControllerBase
     public async Task<ActionResult<List<StorageLocationDto>>> Get(bool includeInactive = false)
     {
         var sql =
-            @"SELECT LocationId, RackNo, LevelNo, Code, IsActive, ManagerName, Purpose_Vi, Purpose_En, Note
+            @"SELECT LocationId, RackNo, LevelNo, Code, IsActive, ManagerName, Purpose_Vi, Purpose_En, Note, AreaName
                 FROM PMC_StorageLocations "
             + (includeInactive ? "" : "WHERE IsActive = 1 ")
             + "ORDER BY RackNo, LevelNo";
@@ -41,6 +43,11 @@ public class StorageLocationsController : ControllerBase
         if (req.RackNo <= 0 || req.LevelNo <= 0)
         {
             return BadRequest(new { message = "Số kệ và số tầng phải là số nguyên dương." });
+        }
+
+        if (req.RackNo >= AreaRackNoBase)
+        {
+            return BadRequest(new { message = $"Số kệ phải nhỏ hơn {AreaRackNoBase} (từ {AreaRackNoBase} trở lên dành cho khu vực)." });
         }
 
         try
@@ -67,10 +74,57 @@ public class StorageLocationsController : ControllerBase
         }
 
         var rows = await _db.QueryAsync(
-            @"SELECT LocationId, RackNo, LevelNo, Code, IsActive, ManagerName, Purpose_Vi, Purpose_En, Note
+            @"SELECT LocationId, RackNo, LevelNo, Code, IsActive, ManagerName, Purpose_Vi, Purpose_En, Note, AreaName
                 FROM PMC_StorageLocations WHERE RackNo = :RackNo AND LevelNo = :LevelNo",
             new OracleParameter("RackNo", req.RackNo),
             new OracleParameter("LevelNo", req.LevelNo));
+
+        return Ok(MapLocation(rows.First()));
+    }
+
+    [HttpPost("area")]
+    public async Task<ActionResult<StorageLocationDto>> CreateArea([FromBody] CreateStorageAreaRequest req)
+    {
+        var areaName = req.AreaName?.Trim();
+        if (string.IsNullOrEmpty(areaName))
+        {
+            return BadRequest(new { message = "Vui lòng nhập tên khu vực." });
+        }
+
+        if (await AreaNameTakenAsync(areaName, null))
+        {
+            return Conflict(new { message = $"Khu vực \"{areaName}\" đã tồn tại." });
+        }
+
+        var nextRackNo = Convert.ToInt32((await _db.QueryAsync(
+            $"SELECT GREATEST({AreaRackNoBase}, NVL(MAX(RackNo), {AreaRackNoBase - 1}) + 1) AS N FROM PMC_StorageLocations WHERE RackNo >= {AreaRackNoBase}"))
+            .First()["N"]);
+
+        try
+        {
+            await _db.ExecuteAsync(
+                @"INSERT INTO PMC_StorageLocations (RackNo, LevelNo, IsActive, AreaName, ManagerName, Purpose_Vi, Purpose_En, Note)
+                  VALUES (:RackNo, 1, 1, :AreaName, :ManagerName, :PurposeVi, :PurposeEn, :Note)",
+                new OracleParameter("RackNo", nextRackNo),
+                new OracleParameter("AreaName", areaName),
+                new OracleParameter("ManagerName", Trim(req.ManagerName)),
+                new OracleParameter("PurposeVi", Trim(req.PurposeVi)),
+                new OracleParameter("PurposeEn", Trim(req.PurposeEn)),
+                new OracleParameter("Note", Trim(req.Note)));
+        }
+        catch (OracleException ex) when (ex.Number == 1)
+        {
+            return Conflict(new { message = "Vừa có người tạo khu vực khác cùng lúc, vui lòng thử lại." });
+        }
+        catch (OracleException ex) when (ex.Number == 12899)
+        {
+            return BadRequest(new { message = "Tên khu vực/người quản lý/công dụng/ghi chú quá dài, vui lòng rút ngắn lại." });
+        }
+
+        var rows = await _db.QueryAsync(
+            @"SELECT LocationId, RackNo, LevelNo, Code, IsActive, ManagerName, Purpose_Vi, Purpose_En, Note, AreaName
+                FROM PMC_StorageLocations WHERE RackNo = :RackNo AND LevelNo = 1",
+            new OracleParameter("RackNo", nextRackNo));
 
         return Ok(MapLocation(rows.First()));
     }
@@ -79,16 +133,24 @@ public class StorageLocationsController : ControllerBase
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateStorageLocationRequest req)
     {
+        var areaName = req.AreaName?.Trim();
+        if (!string.IsNullOrEmpty(areaName) && await AreaNameTakenAsync(areaName, id))
+        {
+            return Conflict(new { message = $"Khu vực \"{areaName}\" đã tồn tại." });
+        }
+
         int affected;
         try
         {
             affected = await _db.ExecuteAsync(
                 @"UPDATE PMC_StorageLocations
-                     SET ManagerName = :ManagerName,
+                     SET AreaName = CASE WHEN AreaName IS NOT NULL AND :AreaName IS NOT NULL THEN :AreaName ELSE AreaName END,
+                         ManagerName = :ManagerName,
                          Purpose_Vi  = :PurposeVi,
                          Purpose_En  = :PurposeEn,
                          Note        = :Note
                    WHERE LocationId = :Id",
+                new OracleParameter("AreaName", (object?)(string.IsNullOrEmpty(areaName) ? null : areaName) ?? DBNull.Value),
                 new OracleParameter("ManagerName", Trim(req.ManagerName)),
                 new OracleParameter("PurposeVi", Trim(req.PurposeVi)),
                 new OracleParameter("PurposeEn", Trim(req.PurposeEn)),
@@ -158,7 +220,7 @@ public class StorageLocationsController : ControllerBase
         foreach (var row in rows)
         {
             var code = $"{row.RackNo}.{row.LevelNo}";
-            if (row.RackNo <= 0 || row.LevelNo <= 0)
+            if (row.RackNo <= 0 || row.LevelNo <= 0 || row.RackNo >= AreaRackNoBase)
             {
                 result.Skipped.Add(new StorageLocationImportSkip(code, "Số kệ/tầng không hợp lệ."));
                 continue;
@@ -212,6 +274,16 @@ public class StorageLocationsController : ControllerBase
         return Ok(result);
     }
 
+    private async Task<bool> AreaNameTakenAsync(string areaName, int? exceptId)
+    {
+        var rows = await _db.QueryAsync(
+            @"SELECT COUNT(*) AS C FROM PMC_StorageLocations
+               WHERE UPPER(AreaName) = UPPER(:AreaName) AND (:ExceptId IS NULL OR LocationId <> :ExceptId)",
+            new OracleParameter("AreaName", areaName),
+            new OracleParameter("ExceptId", (object?)exceptId ?? DBNull.Value));
+        return Convert.ToInt32(rows.First()["C"]) > 0;
+    }
+
     private static object Trim(string? s) => string.IsNullOrWhiteSpace(s) ? DBNull.Value : s.Trim();
 
     private static StorageLocationDto MapLocation(Dictionary<string, object?> row) => new()
@@ -225,5 +297,6 @@ public class StorageLocationsController : ControllerBase
         PurposeVi = row["PURPOSE_VI"]?.ToString(),
         PurposeEn = row["PURPOSE_EN"]?.ToString(),
         Note = row["NOTE"]?.ToString(),
+        AreaName = row["AREANAME"]?.ToString(),
     };
 }

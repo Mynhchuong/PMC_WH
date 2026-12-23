@@ -19,6 +19,18 @@ public class StorageLocationDto
 
     /// <summary>Ghi chú thêm.</summary>
     public string? Note { get; set; }
+
+    public string? AreaName { get; set; }
+    public bool IsArea => !string.IsNullOrEmpty(AreaName);
+}
+
+public class CreateStorageAreaRequest
+{
+    public string AreaName { get; set; } = string.Empty;
+    public string? ManagerName { get; set; }
+    public string? PurposeVi { get; set; }
+    public string? PurposeEn { get; set; }
+    public string? Note { get; set; }
 }
 
 /// <summary>Body cho POST api/StorageLocations — tạo mới 1 ô kệ (số kệ + số tầng).</summary>
@@ -35,6 +47,7 @@ public class CreateStorageLocationRequest
 /// <summary>Body cho PUT api/StorageLocations/{id} — sửa thông tin mô tả (không đổi số kệ/tầng).</summary>
 public class UpdateStorageLocationRequest
 {
+    public string? AreaName { get; set; }
     public string? ManagerName { get; set; }
     public string? PurposeVi { get; set; }
     public string? PurposeEn { get; set; }

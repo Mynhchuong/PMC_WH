@@ -20,6 +20,11 @@ public class InboundQueueItem
 
 public class InboundViewModel : SearchFilterFields
 {
+    public const string TabNew = "new";
+    public const string TabReturn = "return";
+
+    public string Tab { get; set; } = TabNew;
+    public bool IsReturnTab => Tab == TabReturn;
     public List<InboundQueueItem> QueueItems { get; set; } = new();
     public int NewCount { get; set; }
     public int ReturnCount { get; set; }

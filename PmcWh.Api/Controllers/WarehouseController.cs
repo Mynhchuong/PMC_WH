@@ -36,7 +36,7 @@ public class WarehouseController : ControllerBase
                         AND Status IN ('InStock', 'PartiallyIssued')
                       GROUP BY CurrentLocationId
                 ) m ON m.CurrentLocationId = l.LocationId
-               WHERE l.IsActive = 1
+               WHERE l.IsActive = 1 AND l.AreaName IS NULL
                ORDER BY l.RackNo, l.LevelNo");
 
         var items = rows.Select(r => new WarehouseTierDto
@@ -93,7 +93,7 @@ public class WarehouseController : ControllerBase
     public async Task<ActionResult<FindLocationDto>> Find(string barcode)
     {
         var rows = (await _db.QueryAsync(
-            @"SELECT l.LocationId, l.RackNo, l.LevelNo, l.Code,
+            @"SELECT l.LocationId, l.RackNo, l.LevelNo, l.Code, l.AreaName,
                      (SELECT COUNT(*) FROM PMC_Materials m2
                        WHERE m2.CurrentLocationId = m.CurrentLocationId
                          AND m2.IsArchived = 0 AND m2.Status IN ('InStock','PartiallyIssued')
@@ -116,6 +116,7 @@ public class WarehouseController : ControllerBase
             RackNo = Convert.ToInt32(r["RACKNO"]),
             LevelNo = Convert.ToInt32(r["LEVELNO"]),
             Code = r["CODE"]?.ToString() ?? string.Empty,
+            AreaName = r["AREANAME"]?.ToString(),
             Ordinal = Convert.ToInt32(r["ORDINAL"]),
         });
     }

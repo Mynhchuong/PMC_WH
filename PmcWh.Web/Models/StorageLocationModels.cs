@@ -13,6 +13,8 @@ public class StorageLocationDto
     public string? PurposeVi { get; set; }
     public string? PurposeEn { get; set; }
     public string? Note { get; set; }
+    public string? AreaName { get; set; }
+    public bool IsArea => !string.IsNullOrEmpty(AreaName);
 }
 
 public class StorageLocationListViewModel
